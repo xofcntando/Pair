@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: ladybug-pair
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: PAIR_KEY
+        sync: false
