@@ -40,6 +40,7 @@ If `PAIR_KEY` is set, send it as the `x-pair-key` header (or `key` in the JSON b
 - Per-IP rate limiting on pairing (`PAIR_RATE_MAX`, default 8 per 10 min) and polling.
 - Max concurrent pairing processes (`MAX_ACTIVE_JOBS`, default 5) and a 4-minute timeout on stuck jobs.
 - Timing-safe `PAIR_KEY` check (header or JSON body only, never the URL), security headers, graceful shutdown.
+- Pairing code is always `MRNTANDO` (override with `PAIRING_CODE`).
 - Dockerfile and `.env.example` included.
 
 ## Notes
