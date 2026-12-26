@@ -1,6 +1,6 @@
 {
   "name": "ladybug-pair",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Standalone WhatsApp pairing server for Ladybug bots — deployable on Render or any Node.js host",
   "main": "server.js",
   "private": true,

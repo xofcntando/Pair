@@ -3,5 +3,6 @@ services:
     name: ladybug-pair
     runtime: node
     plan: free
-    buildCommand: npm install
+    buildCommand: npm install --omit=dev
     startCommand: npm start
+    healthCheckPath: /healthz
