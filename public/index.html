@@ -32,6 +32,48 @@
   .hidden { display: none; }
   .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: sp .8s linear infinite; vertical-align: -2px; margin-right: 8px; }
   @keyframes sp { to { transform: rotate(360deg); } }
+
+  /* ===== Animations ===== */
+  body { position: relative; overflow-x: hidden; }
+  body::before, body::after { content: ""; position: fixed; z-index: -1; width: 420px; height: 420px; border-radius: 50%; filter: blur(90px); opacity: .28; animation: drift 14s ease-in-out infinite alternate; pointer-events: none; }
+  body::before { background: #ff4d6d; top: -120px; left: -120px; }
+  body::after { background: #6c5ce7; bottom: -140px; right: -140px; animation-duration: 18s; animation-delay: -6s; }
+  @keyframes drift { 0% { transform: translate(0,0) scale(1); } 50% { transform: translate(60px,40px) scale(1.15); } 100% { transform: translate(-30px,80px) scale(.95); } }
+  .logo { animation: pop .7s cubic-bezier(.2,1.4,.4,1) both, float 3.5s ease-in-out .7s infinite, glow 3.5s ease-in-out .7s infinite; }
+  @keyframes pop { from { opacity: 0; transform: scale(.3) rotate(-25deg); } to { opacity: 1; transform: none; } }
+  @keyframes float { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-8px) rotate(3deg); } }
+  @keyframes glow { 0%,100% { box-shadow: 0 0 0 0 rgba(255,77,109,.5); } 50% { box-shadow: 0 0 28px 6px rgba(255,77,109,.45); } }
+  h1 { background: linear-gradient(90deg,#fff,#ff9fb0,#ffd166,#fff); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 6s linear infinite, rise .6s .15s both; }
+  @keyframes shine { to { background-position: 300% 0; } }
+  p.sub { animation: rise .6s .25s both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  .card { animation: rise .6s .35s both; transition: border-color .3s, box-shadow .3s, transform .3s; backdrop-filter: blur(6px); }
+  .card:hover { border-color: #3a4560; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  #codeCard, #doneCard { animation: slideIn .55s cubic-bezier(.2,1,.3,1) both; }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(26px) scale(.96); } to { opacity: 1; transform: none; } }
+  input { transition: border-color .25s, box-shadow .25s, transform .25s; }
+  input:focus { box-shadow: 0 0 0 4px rgba(255,77,109,.18); transform: translateY(-1px); }
+  button { position: relative; overflow: hidden; transition: transform .15s, box-shadow .25s, filter .25s; }
+  button:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(255,77,109,.4); filter: brightness(1.08); }
+  button.alt:not(:disabled):hover { box-shadow: 0 8px 22px rgba(0,0,0,.4); }
+  button:not(:disabled):active { transform: translateY(0) scale(.97); }
+  button::after { content: ""; position: absolute; top: 0; left: -80%; width: 50%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.35), transparent); transform: skewX(-20deg); }
+  button:not(:disabled):hover::after { animation: sweep .8s; }
+  @keyframes sweep { to { left: 140%; } }
+  .code { animation: codePulse 2.2s ease-in-out infinite; background-image: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.08) 50%, transparent 70%); background-size: 200% 100%; }
+  @keyframes codePulse { 0%,100% { border-color: #3a4560; box-shadow: 0 0 0 0 rgba(255,77,109,0); } 50% { border-color: #ff4d6d; box-shadow: 0 0 22px rgba(255,77,109,.35); } }
+  .code.flip { animation: flip .6s cubic-bezier(.2,1,.3,1), codePulse 2.2s ease-in-out .6s infinite; }
+  @keyframes flip { from { opacity: 0; transform: rotateX(90deg) scale(.9); } to { opacity: 1; transform: none; } }
+  .status { animation: blink 1.6s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: .55; } }
+  .err { animation: shake .45s; }
+  @keyframes shake { 20%,60% { transform: translateX(-7px); } 40%,80% { transform: translateX(7px); } }
+  .ok { animation: rise .5s both; }
+  .steps li { animation: rise .5s both; }
+  .steps li:nth-child(1) { animation-delay: .15s; } .steps li:nth-child(2) { animation-delay: .3s; } .steps li:nth-child(3) { animation-delay: .45s; } .steps li:nth-child(4) { animation-delay: .6s; }
+  .confetti { position: fixed; top: -12px; width: 9px; height: 14px; z-index: 50; pointer-events: none; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(105vh) rotate(720deg); opacity: .9; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
@@ -106,11 +148,27 @@
   }
   function showCode(job) {
     $('codeCard').classList.remove('hidden');
-    $('code').textContent = fmtCode(job.code);
+    $('code').textContent = fmtCode(job.code); $('code').classList.remove('flip'); void $('code').offsetWidth; $('code').classList.add('flip');
     $('status').textContent = job.message || 'Waiting for you to enter the code…';
+  }
+
+  function confetti() {
+    var colors = ['#ff4d6d','#ff9f43','#ffd166','#4ade80','#6c5ce7','#48dbfb'];
+    for (var i = 0; i < 70; i++) {
+      var c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = Math.random() * 100 + 'vw';
+      c.style.background = colors[i % colors.length];
+      c.style.animationDuration = (1.8 + Math.random() * 2) + 's';
+      c.style.animationDelay = (Math.random() * .6) + 's';
+      c.style.borderRadius = Math.random() > .5 ? '50%' : '2px';
+      document.body.appendChild(c);
+      setTimeout(function (el) { el.remove(); }.bind(null, c), 5000);
+    }
   }
   function showReady(job) {
     stop();
+    confetti();
     $('codeCard').classList.add('hidden');
     $('doneCard').classList.remove('hidden');
     $('go').disabled = false;
