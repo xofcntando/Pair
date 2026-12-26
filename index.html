@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ladybug Pair — WhatsApp session</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #0b0e17; color: #e8ecf5; min-height: 100vh; display: flex; justify-content: center; padding: 24px 16px; }
+  .wrap { width: 100%; max-width: 460px; }
+  .logo { width: 56px; height: 56px; border-radius: 16px; background: linear-gradient(135deg, #ff4d6d, #ff9f43); display: flex; align-items: center; justify-content: center; font-size: 30px; margin: 0 auto 12px; }
+  h1 { text-align: center; font-size: 22px; margin: 0 0 4px; }
+  p.sub { text-align: center; color: #96a0b5; font-size: 13px; margin: 0 0 22px; }
+  .card { background: #131826; border: 1px solid #232b3d; border-radius: 16px; padding: 18px; margin-bottom: 14px; }
+  label { display: block; font-size: 12px; color: #9aa6bd; margin-bottom: 6px; text-transform: uppercase; letter-spacing: .04em; }
+  input { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid #2a3348; background: #0b0e17; color: #e8ecf5; font-size: 16px; outline: none; }
+  input:focus { border-color: #ff4d6d; }
+  .field { margin-bottom: 14px; }
+  button { width: 100%; padding: 13px 16px; border-radius: 10px; border: 0; font-size: 15px; font-weight: 600; cursor: pointer; background: #ff4d6d; color: #fff; }
+  button:disabled { opacity: .6; cursor: wait; }
+  button.alt { background: #232b3d; color: #e8ecf5; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 34px; letter-spacing: 6px; text-align: center; padding: 16px 8px; border-radius: 12px; background: #0b0e17; border: 1px dashed #3a4560; margin: 6px 0 12px; user-select: all; }
+  .steps { font-size: 13px; color: #9aa6bd; line-height: 1.55; margin: 0; padding-left: 18px; }
+  .status { font-size: 13px; color: #ffd166; margin-top: 12px; }
+  .ok { color: #4ade80; font-weight: 600; }
+  .err { color: #ff6b81; font-size: 13px; margin-top: 10px; white-space: pre-wrap; }
+  textarea { width: 100%; height: 130px; resize: vertical; padding: 10px; border-radius: 10px; border: 1px solid #2a3348; background: #0b0e17; color: #b8c4dc; font-family: ui-monospace, Menlo, monospace; font-size: 11px; word-break: break-all; }
+  .hint { font-size: 12px; color: #77839a; margin-top: 10px; line-height: 1.5; }
+  .hidden { display: none; }
+  .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: sp .8s linear infinite; vertical-align: -2px; margin-right: 8px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">🐞</div>
+  <h1>Ladybug Pair</h1>
+  <p class="sub">Link a WhatsApp number and get its session ID</p>
+
+  <div class="card">
+    <div class="field">
+      <label for="phone">WhatsApp number (with country code)</label>
+      <input id="phone" inputmode="numeric" autocomplete="off" placeholder="e.g. 263771234567">
+    </div>
+    <div class="field">
+      <label for="key">Access key (only if configured)</label>
+      <input id="key" type="password" autocomplete="off" placeholder="Leave blank if not set">
+    </div>
+    <button id="go">Get pairing code</button>
+    <div id="err" class="err hidden"></div>
+  </div>
+
+  <div class="card hidden" id="codeCard">
+    <div class="ok" id="codeTitle">Your pairing code</div>
+    <div class="code" id="code">•••• ••••</div>
+    <ol class="steps">
+      <li>Open WhatsApp on that phone</li>
+      <li>Settings → <b>Linked devices</b> → <b>Link a device</b></li>
+      <li>Choose <b>Link with phone number instead</b></li>
+      <li>Type the code above</li>
+    </ol>
+    <div class="status" id="status">Waiting for you to enter the code…</div>
+    <div class="hint">The code expires after about 3 minutes. Keep this page open until the session ID appears.</div>
+    <button class="alt" id="cancel" style="margin-top:12px">Cancel</button>
+  </div>
+
+  <div class="card hidden" id="doneCard">
+    <div class="ok" id="doneTitle">Session ID ready</div>
+    <div class="hint" id="doneWho" style="margin: 6px 0 10px"></div>
+    <textarea id="session" readonly></textarea>
+    <div class="row" style="margin-top:10px">
+      <button id="copy">Copy session ID</button>
+      <button class="alt" id="download">Download .txt</button>
+    </div>
+    <div class="hint">Paste this into Ladybug Cloud when creating a bot, or into the bot's <b>SESSION_ID</b> setting.</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var timer = null, jobId = null;
+  try { $('key').value = localStorage.getItem('lb_pair_key') || ''; } catch (e) {}
+
+  function fmtCode(c) {
+    var x = String(c || '').replace(/[^A-Za-z0-9]/g, '');
+    return x.length === 8 ? x.slice(0, 4) + ' ' + x.slice(4) : x;
+  }
+  function showErr(msg) { $('err').textContent = msg; $('err').classList.remove('hidden'); }
+  function hideErr() { $('err').classList.add('hidden'); }
+  function headers() {
+    var h = { 'Content-Type': 'application/json' };
+    var k = $('key').value.trim();
+    if (k) h['x-pair-key'] = k;
+    return h;
+  }
+  function stop() { if (timer) { clearInterval(timer); timer = null; } }
+  function resetCards() {
+    $('codeCard').classList.add('hidden');
+    $('doneCard').classList.add('hidden');
+    $('go').disabled = false;
+    $('go').textContent = 'Get pairing code';
+  }
+  function showCode(job) {
+    $('codeCard').classList.remove('hidden');
+    $('code').textContent = fmtCode(job.code);
+    $('status').textContent = job.message || 'Waiting for you to enter the code…';
+  }
+  function showReady(job) {
+    stop();
+    $('codeCard').classList.add('hidden');
+    $('doneCard').classList.remove('hidden');
+    $('go').disabled = false;
+    $('go').textContent = 'Pair another number';
+    var who = job.me && job.me.id ? String(job.me.id).split(':')[0].split('@')[0] : (job.phone || '');
+    $('doneTitle').textContent = 'Session ID ready' + (who ? ' — paired as ' + who : '');
+    $('doneWho').textContent = 'Keep this private: anyone with the session ID can control that WhatsApp account.';
+    $('session').value = job.sessionId;
+  }
+  function poll() {
+    if (!jobId) return;
+    fetch('/api/pair/' + encodeURIComponent(jobId), { headers: headers() })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (x) {
+        if (!x.ok) { stop(); showErr(x.d.error || 'Pairing job lost. Try again.'); resetCards(); return; }
+        var job = x.d.job;
+        if (job.status === 'ready') return showReady(job);
+        if (job.status === 'error') { stop(); resetCards(); $('codeCard').classList.remove('hidden'); $('status').textContent = job.message || 'Pairing failed.'; $('status').className = 'err'; return; }
+        if (job.code) { showCode(job); $('status').className = 'status'; }
+        else if (job.message) { $('codeCard').classList.remove('hidden'); $('status').textContent = job.message; }
+      })
+      .catch(function () { /* keep polling on network blips */ });
+  }
+  $('go').onclick = function () {
+    hideErr();
+    var phone = $('phone').value.replace(/[^0-9]/g, '');
+    if (phone.length < 7) { showErr('Enter a valid number with country code.'); return; }
+    try { localStorage.setItem('lb_pair_key', $('key').value.trim()); } catch (e) {}
+    stop();
+    if (jobId) { fetch('/api/pair/' + encodeURIComponent(jobId), { method: 'DELETE', headers: headers() }).catch(function () {}); }
+    jobId = null;
+    resetCards();
+    $('doneCard').classList.add('hidden');
+    $('go').disabled = true;
+    $('go').innerHTML = '<span class="spin"></span>Starting…';
+    fetch('/api/pair', { method: 'POST', headers: headers(), body: JSON.stringify({ phone: phone }) })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (x) {
+        if (!x.ok) throw new Error(x.d.error || 'Could not start pairing.');
+        jobId = x.d.job.id;
+        $('codeCard').classList.remove('hidden');
+        $('status').className = 'status';
+        $('status').textContent = x.d.job.message || 'Starting WhatsApp pairing…';
+        $('code').textContent = '•••• ••••';
+        $('go').textContent = 'Get pairing code';
+        timer = setInterval(poll, 2000);
+        poll();
+      })
+      .catch(function (e) { resetCards(); showErr(e.message || String(e)); });
+  };
+  $('cancel').onclick = function () {
+    stop();
+    if (jobId) { fetch('/api/pair/' + encodeURIComponent(jobId), { method: 'DELETE', headers: headers() }).catch(function () {}); jobId = null; }
+    resetCards();
+  };
+  $('copy').onclick = function () {
+    var v = $('session').value;
+    function ok() { $('copy').textContent = 'Copied!'; setTimeout(function () { $('copy').textContent = 'Copy session ID'; }, 1500); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(ok).catch(fallback);
+    else fallback();
+    function fallback() { $('session').select(); document.execCommand('copy'); ok(); }
+  };
+  $('download').onclick = function () {
+    var blob = new Blob([$('session').value], { type: 'text/plain' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'ladybug-session.txt';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  };
+})();
+</script>
+</body>
+</html>
